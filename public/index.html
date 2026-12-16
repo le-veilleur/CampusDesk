@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistant CampusDesk</title>
+  <style>
+    :root {
+      --fond: #dadada; --carte: #fff; --encre: #121212; --texte: #1b1b1b; --discret: #8c8c8c; --leger: #f3f3f3;
+      --orange: #ee7a38; --orange-fonce: #c25a1c; --orange-clair: #fde9dc;
+      --vert: #2e9d57; --vert-clair: #dff3e4; --rouge: #c4372c; --rouge-clair: #fbe0dd;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: var(--fond); color: var(--texte); font: 14px/1.55 var(--sans);
+    }
+    button, textarea { font: inherit; color: inherit; }
+    button:focus-visible, summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+    /* Grille bento : en-tête | conversation (haute) + durée + tokens | passages */
+    .app {
+      width: min(1240px, 100%); height: min(860px, calc(100vh - 48px)); min-height: 620px;
+      display: grid; gap: 16px;
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+      grid-template-areas: "haut haut haut" "conv duree tokens" "conv passages passages";
+    }
+    .bloc { background: var(--carte); border-radius: 26px; padding: 20px 22px; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+    .etiquette { color: var(--discret); font-size: 12px; }
+    .titre { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -.015em; line-height: 1.25; }
+
+    /* Barre du haut */
+    .haut { grid-area: haut; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 6px; }
+    .marque { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+    .logo { width: 38px; height: 38px; border-radius: 12px; background: var(--orange); display: grid; place-items: center; color: #fff; }
+    .logo svg { width: 22px; height: 22px; }
+    .pilule { background: var(--encre); color: #fff; border-radius: 999px; padding: 5px 14px; font-size: 12.5px; white-space: nowrap; }
+
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; background: var(--leger); color: var(--discret); white-space: nowrap; }
+    .badge[hidden] { display: none; }
+    .badge .point { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .badge[data-etat="ok"] { background: var(--vert-clair); color: var(--vert); }
+    .badge[data-etat="attente"] { background: var(--orange-clair); color: var(--orange-fonce); }
+    .badge[data-etat="erreur"] { background: var(--rouge-clair); color: var(--rouge); }
+
+    /* Conversation */
+    .conv { grid-area: conv; }
+    .conv-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .fil { flex: 1; min-height: 0; overflow-y: auto; margin: 14px -6px 14px 0; padding-right: 6px; display: flex; flex-direction: column; gap: 14px; }
+    .accueil { margin: auto; max-width: 440px; text-align: center; }
+    .accueil p { margin: 0 0 16px; color: var(--discret); }
+    .suggestions { display: flex; flex-direction: column; gap: 8px; }
+    .suggestion { background: var(--leger); border: 0; border-radius: 16px; padding: 11px 16px; text-align: left; cursor: pointer; }
+    .suggestion:hover { background: var(--orange-clair); }
+    .bulle { align-self: flex-end; max-width: 78%; background: var(--encre); color: #fff; padding: 10px 18px; border-radius: 20px 20px 6px 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .msg { align-self: flex-start; width: 100%; background: var(--leger); border-radius: 20px; padding: 16px 20px 18px; overflow-wrap: anywhere; }
+    .msg.erreur { background: var(--rouge-clair); }
+    .msg-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--discret); font-size: 12px; }
+    .ia { background: var(--orange); color: #fff; font: 700 10.5px var(--mono); padding: 1px 8px; border-radius: 6px; }
+    .texte { white-space: pre-wrap; }
+    .note { margin: 12px 0 0; color: var(--discret); font-size: 12.5px; }
+    .alerte { margin: 12px 0 0; color: var(--rouge); font-weight: 600; font-size: 13px; }
+    .attente { display: flex; align-items: center; gap: 10px; color: var(--discret); }
+    .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--orange); animation: pulse 1.1s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
+    @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+    .puce { display: inline; white-space: nowrap; border: 0; border-radius: 999px; padding: 1px 9px; background: var(--orange-clair); color: var(--orange-fonce); font: 700 12px var(--mono); cursor: pointer; }
+    .puce:hover { background: var(--orange); color: #fff; }
+    .puce.invalide { background: var(--rouge-clair); color: var(--rouge); cursor: help; }
+    .secondaire { margin-top: 12px; background: var(--encre); color: #fff; border: 0; border-radius: 999px; padding: 7px 16px; font-weight: 600; cursor: pointer; }
+
+    .saisie { background: var(--leger); border-radius: 20px; padding: 12px 14px 12px 18px; }
+    .saisie:focus-within { box-shadow: 0 0 0 2px var(--orange); }
+    textarea { width: 100%; border: 0; outline: 0; resize: none; background: transparent; }
+    .aide { min-height: 1.3em; margin: 0; color: var(--rouge); font-size: 12.5px; }
+    .pied { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
+    .avertissement { color: var(--discret); font-size: 12.5px; }
+    .envoyer { background: var(--encre); color: #fff; border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .envoyer:hover:not(:disabled) { background: var(--orange); }
+    .envoyer:disabled { opacity: .4; cursor: progress; }
+
+    /* Cartes de chiffres */
+    .duree { grid-area: duree; }
+    .tokens { grid-area: tokens; background: var(--orange); color: #fff; }
+    .tokens .etiquette { color: rgba(255, 255, 255, .8); }
+    .chiffre { display: flex; align-items: baseline; gap: 6px; margin-top: auto; font-size: 44px; font-weight: 500; letter-spacing: -.035em; line-height: 1; }
+    .chiffre small { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--discret); }
+    .tokens .chiffre small { color: rgba(255, 255, 255, .8); }
+    .stat-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+    .icone { width: 36px; height: 36px; border-radius: 50%; background: var(--encre); color: #fff; display: grid; place-items: center; flex: none; }
+    .tokens .icone { background: #fff; color: var(--orange); }
+    .icone svg { width: 18px; height: 18px; }
+
+    /* Passages retrouvés */
+    .passages { grid-area: passages; }
+    .passages-tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .liste { flex: 1; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; }
+    .vide { color: var(--discret); }
+    .passage { padding: 12px 0; border-top: 1px solid var(--leger); border-radius: 14px; }
+    .passage:first-child { border-top: 0; }
+    .passage.actif { background: var(--orange-clair); box-shadow: 0 0 0 8px var(--orange-clair); }
+    .passage summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+    .passage summary::-webkit-details-marker { display: none; }
+    .pastille { width: 34px; height: 34px; border-radius: 50%; background: var(--orange-clair); color: var(--orange-fonce); display: grid; place-items: center; font: 700 11px var(--mono); }
+    .p-nom { min-width: 0; line-height: 1.3; }
+    .p-nom strong { display: block; font: 700 12.5px var(--mono); }
+    .p-nom small { display: block; color: var(--discret); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p-pct { font-weight: 600; }
+    .segments { grid-column: 1 / -1; display: flex; gap: 4px; margin-top: 4px; }
+    .segments i { flex: 1; height: 9px; border-radius: 5px; background: repeating-linear-gradient(135deg, #e6e6e6 0 3px, #f2f2f2 3px 6px); }
+    .segments i.plein { background: var(--orange); }
+    .p-texte { margin: 10px 0 0 46px; color: var(--discret); font-size: 12.5px; line-height: 1.55; }
+
+    @media (max-width: 1000px) {
+      body { padding: 8px; }
+      .app { height: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none;
+             grid-template-areas: "haut haut" "conv conv" "duree tokens" "passages passages"; }
+      .fil { min-height: 46vh; }
+      .chiffre { margin-top: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="haut">
+      <div class="marque">
+        <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/></svg></span>
+        CampusDesk
+      </div>
+      <span class="pilule">Informations seulement · aucune action déclenchée</span>
+    </header>
+
+    <main class="bloc conv">
+      <div class="conv-tete">
+        <div><div class="etiquette">Assistant documentaire</div><h1 class="titre">Questions sur CampusDesk</h1></div>
+        <span class="badge" id="badge"><span class="point"></span><span id="d-statut">En attente</span></span>
+      </div>
+      <div class="fil" id="fil">
+        <div class="accueil" id="accueil">
+          <p>Je réponds à partir des passages retrouvés dans la documentation et je cite mes sources. Si l'information n'y est pas, je le dis.</p>
+          <div class="suggestions" id="suggestions"></div>
+        </div>
+      </div>
+      <div class="saisie">
+        <textarea id="question" rows="2" maxlength="1000" placeholder="Posez votre question sur CampusDesk… (Entrée pour envoyer)" aria-label="Votre question"></textarea>
+        <p class="aide" id="aide" role="status"></p>
+        <div class="pied">
+          <span class="avertissement">Réponse générée par IA, vérifiez les sources.</span>
+          <button class="envoyer" id="envoyer">Poser la question</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="bloc duree">
+      <div class="stat-tete">
+        <div><div class="etiquette">Dernière réponse</div><h2 class="titre">Temps de réponse</h2></div>
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      </div>
+      <div class="chiffre"><span id="d-duree">—</span><small id="d-unite"></small></div>
+      <div style="margin-top:12px"><span class="pilule" id="d-prompt">prompt —</span></div>
+    </section>
+
+    <section class="bloc tokens">
+      <div class="stat-tete">
+        <div><div class="etiquette">Consommation</div><h2 class="titre">Tokens</h2></div>
+        <span class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h9"/></svg></span>
+      </div>
+      <div class="chiffre"><span id="d-tokens">—</span><small id="d-tokens-note"></small></div>
+    </section>
+
+    <section class="bloc passages">
+      <div class="passages-tete">
+        <div><div class="etiquette">Pertinence (similarité cosinus)</div><h2 class="titre">Passages retrouvés</h2></div>
+        <span class="badge" id="d-nb" data-etat="ok" hidden></span>
+      </div>
+      <div class="liste" id="passages"></div>
+    </section>
+  </div>
+
+  <script>
+    const DELAI_MS = 30000
+    const SEGMENTS = 10
+    const EXEMPLES = [
+      "Mon lien de réinitialisation ne fonctionne plus, que faire ?",
+      "Les pièces jointes sont-elles dans l'export ?",
+      "Combien de jours les sauvegardes sont-elles conservées ?"
+    ]
+    const $ = (id) => document.getElementById(id)
+    const defiler = () => { $("fil").scrollTop = $("fil").scrollHeight }
+
+    // Tout le texte venant du serveur passe par textContent ou append(texte) : aucun HTML généré n'est exécuté.
+    function el(balise, classe, texte) {
+      const e = document.createElement(balise)
+      if (classe) e.className = classe
+      if (texte != null) e.textContent = texte
+      return e
+    }
+
+    function ajouter(noeud) {
+      $("accueil")?.remove()
+      $("fil").append(noeud)
+      defiler()
+      return noeud
+    }
+
+    function statut(texte, etat) {
+      $("d-statut").textContent = texte
+      $("badge").dataset.etat = etat
+    }
+
+    // Ouvre le passage cité et le met en évidence.
+    function surligner(id) {
+      let trouve = null
+      for (const p of document.querySelectorAll(".passage")) {
+        const cible = p.dataset.id === id
+        p.classList.toggle("actif", cible)
+        if (cible) { p.open = true; trouve = p }
+      }
+      trouve?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+    }
+
+    function puce(id, data) {
+      if (data.sourcesInvalides.includes(id)) {
+        const p = el("span", "puce invalide", id)
+        p.title = "Source citée mais non fournie au modèle"
+        return p
+      }
+      const p = el("button", "puce", id)
+      p.title = "Voir le passage"
+      p.addEventListener("click", () => surligner(id))
+      return p
+    }
+
+    // Les identifiants de sources deviennent cliquables dans le texte de la réponse.
+    // Le serveur seul décide ce qui est une citation (sourcesCitees) : pas de forme d'identifiant dupliquée ici.
+    function texteAvecSources(texte, data) {
+      const bloc = el("div", "texte")
+      if (!data.sourcesCitees.length) { bloc.append(texte); return bloc }
+      const motif = new RegExp(`\\[?\\b(${data.sourcesCitees.join("|")})\\b\\]?`, "g") // « [AUTH-01] » ou « AUTH-01 »
+      let fin = 0
+      for (const m of texte.matchAll(motif)) {
+        bloc.append(texte.slice(fin, m.index), puce(m[1], data))
+        fin = m.index + m[0].length
+      }
+      bloc.append(texte.slice(fin))
+      return bloc
+    }
+
+    // Carte vide (en-tête + zone de texte) : le texte s'y écrit au fil de l'eau, puis carteReponse la remplace.
+    function carteEnCours() {
+      const carte = el("div", "msg")
+      const tete = el("div", "msg-tete")
+      tete.append(el("span", "ia", "IA"), "Réponse générée par IA, vérifiez les sources.")
+      carte.append(tete, el("div", "texte"))
+      return carte
+    }
+
+    function carteReponse(data) {
+      const carte = carteEnCours()
+      carte.querySelector(".texte").replaceWith(texteAvecSources(data.reponse, data))
+      if (!data.sourcesCitees.length) carte.append(el("p", "note", "Aucune source citée dans cette réponse."))
+      if (data.sourcesInvalides.length) {
+        carte.append(el("p", "alerte", `Attention : sources citées mais non fournies : ${data.sourcesInvalides.join(", ")}`))
+      }
+      return carte
+    }
+
+    function carteErreur(question, message) {
+      const carte = el("div", "msg erreur")
+      carte.append(el("div", "texte", `${message} Vous pouvez réessayer.`))
+      const reessayer = el("button", "secondaire", "Réessayer")
+      reessayer.addEventListener("click", () => {
+        if ($("envoyer").disabled) return // une autre question est déjà en cours
+        carte.remove()
+        demander(question)
+      })
+      carte.append(reessayer)
+      return carte
+    }
+
+    // Un passage = une ligne repliable : nom, pourcentage, barre segmentée ; le texte s'ouvre au clic.
+    function fichePassage(p) {
+      const fiche = el("details", "passage")
+      fiche.dataset.id = p.id
+      const resume = el("summary")
+      const nom = el("div", "p-nom")
+      nom.append(el("strong", null, p.id), el("small", null, p.titre))
+      resume.append(el("span", "pastille", p.id.slice(0, 2)), nom)
+      if (p.score != null) {
+        resume.append(el("span", "p-pct", `${Math.round(p.score * 100)} %`))
+        const barre = el("div", "segments")
+        const pleins = Math.round(Math.max(0, Math.min(1, p.score)) * SEGMENTS)
+        for (let i = 0; i < SEGMENTS; i++) barre.append(el("i", i < pleins ? "plein" : ""))
+        resume.append(barre)
+      }
+      fiche.append(resume, el("p", "p-texte", p.texte))
+      return fiche
+    }
+
+    function formaterDuree(ms) {
+      return ms >= 1000 ? [(ms / 1000).toFixed(1), "s"] : [String(ms), "ms"]
+    }
+
+    function detailsVides() {
+      $("d-duree").textContent = "—"
+      $("d-unite").textContent = ""
+      $("d-prompt").textContent = "prompt —"
+      $("d-tokens").textContent = "—"
+      $("d-tokens-note").textContent = ""
+      $("d-nb").hidden = true
+      $("passages").replaceChildren(el("p", "vide", "Les passages utilisés pour répondre s'affichent ici."))
+    }
+
+    // Les passages s'affichent dès que la recherche est faite, avant la fin de la génération.
+    function afficherPassages(passages) {
+      $("d-nb").textContent = `${passages.length} passages`
+      $("d-nb").hidden = false
+      $("passages").replaceChildren(...passages.map(fichePassage))
+    }
+
+    function afficherDetails(data) {
+      const [valeur, unite] = formaterDuree(data.dureeMs)
+      $("d-duree").textContent = valeur
+      $("d-unite").textContent = unite
+      const premier = data.premierMs ? formaterDuree(data.premierMs).join(" ") : null
+      $("d-prompt").textContent = `prompt ${data.prompt}` + (premier ? ` · 1er mot ${premier}` : "")
+      $("d-tokens").textContent = data.tokens ? data.tokens.total_tokens : "—"
+      $("d-tokens-note").textContent = data.tokens ? "tokens" : "non disponible"
+      afficherPassages(data.passages)
+    }
+
+    // Lit un flux SSE du serveur : rend les événements {nom, donnees} au fur et à mesure de leur arrivée.
+    async function* evenements(reponse) {
+      const lecteur = reponse.body.pipeThrough(new TextDecoderStream()).getReader()
+      let tampon = ""
+      for (;;) {
+        const { done, value } = await lecteur.read()
+        if (done) return
+        tampon += value
+        let fin
+        while ((fin = tampon.indexOf("\n\n")) >= 0) {
+          const bloc = tampon.slice(0, fin)
+          tampon = tampon.slice(fin + 2)
+          const nom = /^event: (.*)$/m.exec(bloc)?.[1]
+          const donnees = /^data: (.*)$/m.exec(bloc)?.[1]
+          if (nom && donnees) yield { nom, donnees: JSON.parse(donnees) }
+        }
+      }
+    }
+
+    async function demander(question) {
+      $("envoyer").disabled = true
+      detailsVides()
+      statut("En cours", "attente")
+
+      const attente = ajouter(el("div", "msg attente"))
+      attente.setAttribute("role", "status")
+      const compteur = el("span", null, "0 s")
+      compteur.setAttribute("aria-hidden", "true") // évite d'annoncer chaque seconde
+      const etiquette = el("span", null, "Recherche dans la documentation… ")
+      attente.append(el("span", "pulse"), etiquette, compteur)
+      const debut = Date.now()
+      const minuteur = setInterval(() => { compteur.textContent = `${Math.floor((Date.now() - debut) / 1000)} s` }, 1000)
+
+      let courante = attente // ce qui occupe la place de la réponse : l'attente, puis la carte qui s'écrit
+      try {
+        const r = await fetch("/api/question", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, flux: true }),
+          signal: AbortSignal.timeout(DELAI_MS)
+        })
+        if (!r.ok) {
+          const data = await r.json().catch(() => ({})) // une page HTML d'erreur n'est pas du JSON
+          throw new Error(data.erreur ?? "Erreur du serveur.")
+        }
+        let fin = null
+        let zone = null
+        for await (const { nom, donnees } of evenements(r)) {
+          if (nom === "passages") {
+            afficherPassages(donnees)
+            etiquette.textContent = "Rédaction de la réponse… "
+            statut("Rédaction", "attente")
+          } else if (nom === "texte") {
+            if (!zone) {
+              const carte = carteEnCours()
+              zone = carte.querySelector(".texte")
+              courante.replaceWith(carte)
+              courante = carte
+            }
+            zone.append(donnees)
+            defiler()
+          } else if (nom === "erreur") {
+            throw new Error(donnees.erreur)
+          } else if (nom === "fin") {
+            fin = donnees
+          }
+        }
+        if (!fin) throw new Error("La réponse a été interrompue.")
+        courante.replaceWith(carteReponse(fin))
+        afficherDetails(fin)
+        statut("Terminée", "ok")
+      } catch (e) {
+        courante.replaceWith(carteErreur(question, e.name === "TimeoutError" ? `Délai de ${DELAI_MS / 1000} secondes dépassé.` : e.message))
+        statut("Erreur", "erreur")
+      } finally {
+        clearInterval(minuteur)
+        $("envoyer").disabled = false
+        defiler()
+      }
+    }
+
+    function envoyer() {
+      const question = $("question").value.trim()
+      if ($("envoyer").disabled) return
+      if (!question) { $("aide").textContent = "Saisissez une question."; return }
+      $("aide").textContent = ""
+      $("question").value = ""
+      ajouter(el("div", "bulle", question))
+      demander(question)
+    }
+
+    for (const exemple of EXEMPLES) {
+      const b = el("button", "suggestion", exemple)
+      b.addEventListener("click", () => { $("question").value = exemple; envoyer() })
+      $("suggestions").append(b)
+    }
+    $("envoyer").addEventListener("click", envoyer)
+    $("question").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer() }
+    })
+    detailsVides()
+    statut("En attente", "")
+  </script>
+</body>
+</html>

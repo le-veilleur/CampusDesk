@@ -1,0 +1,50 @@
+[
+  {
+    "id": "AUTH-01",
+    "titre": "Durée du lien",
+    "version": 1,
+    "texte": "Un lien de réinitialisation du mot de passe expire après 30 minutes. La création d'un nouveau lien invalide le lien précédent."
+  },
+  {
+    "id": "AUTH-02",
+    "titre": "Lien invalide",
+    "version": 1,
+    "texte": "Si le lien a expiré ou a déjà été utilisé, demandez un nouveau lien depuis la page de connexion. Le message affiché est « Ce lien n'est plus valide »."
+  },
+  {
+    "id": "PROFIL-01",
+    "titre": "Enregistrer le profil",
+    "version": 1,
+    "texte": "La modification du nom affiché se fait dans la page Profil. Cliquez sur Enregistrer pour appliquer la modification. Un message de confirmation indique que l'enregistrement a réussi."
+  },
+  {
+    "id": "TICKETS-01",
+    "titre": "Rechercher un ticket",
+    "version": 1,
+    "texte": "La liste affiche 20 tickets par page. La recherche porte sur le titre ou l'identifiant du ticket."
+  },
+  {
+    "id": "PRIORITE-01",
+    "titre": "Confirmer une priorité",
+    "version": 1,
+    "texte": "La priorité proposée peut être modifiée par l'utilisateur. Aucune action automatique n'est déclenchée avant sa confirmation."
+  },
+  {
+    "id": "SUPPORT-01",
+    "titre": "Décrire un problème",
+    "version": 1,
+    "texte": "Pour signaler un problème, indiquez l'action réalisée, le résultat attendu, le résultat observé et les étapes pour le reproduire. Ajoutez le message d'erreur s'il est disponible."
+  },
+  {
+    "id": "EXPORT-01",
+    "titre": "Exporter la liste",
+    "version": 1,
+    "texte": "Le bouton Exporter produit un fichier CSV contenant la liste filtrée des tickets. L'export ne contient pas les pièces jointes."
+  },
+  {
+    "id": "ACCES-01",
+    "titre": "Droits de lecture",
+    "version": 1,
+    "texte": "Un utilisateur voit uniquement les tickets de son équipe. Seul un administrateur peut modifier l'équipe associée à un compte."
+  }
+]
