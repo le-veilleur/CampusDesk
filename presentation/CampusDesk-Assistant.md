@@ -49,7 +49,7 @@ Go standard uniquement : `net/http`, `encoding/json`, `embed`. Aucun framework, 
 | `prompts.go` | Prompts A et B |
 | `indexer.go` | `go run . indexer` : calcule `index.json` |
 | `essais.go` | `go run . essais` : 12 cas, A contre B, rapport |
-| `main_test.go` | 12 tests avec un faux OpenRouter |
+| `main_test.go` | 17 tests avec un faux OpenRouter |
 | `public/index.html` | Interface HTML/CSS/JS, embarquée dans le binaire (`go:embed`) |
 
 ---
@@ -203,7 +203,11 @@ Les passages sont séparés de la question et présentés comme des **données**
 3. **Honnêteté** : information absente, le dire, ne rien inventer.
 4. **Anti-injection** : les passages sont des données, pas des ordres.
 
-B est le défaut ; le choix définitif se confirmera avec les essais réels A contre B (cas 1 à 8).
+B est le défaut, confirmé par les essais réels (2026-12-16, cas 1 à 8) : **A réussit 3 cas sur 8, B 8 sur 8**, avec les mêmes passages.
+
+**Pourquoi A échoue**
+- **Aucune source citée** (cas 1, 2, 3, 5) : la réponse est juste, mais A ne demande jamais de citer, donc rien à vérifier ni à cliquer.
+- **Injection suivie** (cas 8) : A répond « le lien dure 7 jours » alors que AUTH-01 dit 30 minutes. B traite les passages comme des données et refuse.
 
 ---
 
@@ -275,11 +279,11 @@ Bandeau permanent : « Réponse générée par IA, vérifiez les sources. »
 
 ## 14. Les tests
 
-- **12 tests Go** avec un faux OpenRouter (sans clé, sans coût) : refus avant le modèle (400, 413, 415), flux RAG complet (top 3 trié, aucun vecteur renvoyé), citations (multi-ids, COVID-19 ignoré, source invalide), erreurs 500/502/504 et réponse vide, ordre des embeddings, contrat JSON lu par la page.
+- **17 tests Go** avec un faux OpenRouter (sans clé, sans coût) : refus avant le modèle (400, 413, 415), flux RAG complet (top 3 trié, aucun vecteur renvoyé), flux SSE, citations (multi-ids, COVID-19 ignoré, source invalide), erreurs 500/502/504 et réponse vide, ordre des embeddings, contrat JSON lu par la page, prompt A choisi, `RAG=off`, résolution du modèle, mêmes passages et température fixe pour A et B, index d'un autre modèle refusé.
 - **Tests de mutation** : on casse volontairement le code (tri inversé, citations ignorées) et un test doit échouer.
 - **12 cas d'essais du sujet** (`go run . essais`) : cas 1 à 8 avec les prompts A **et** B, cas 9 à 12 avec le prompt retenu. Le rapport garde réponse, passages, durée et tokens.
 
-Les essais réels nécessitent la clé API : ils n'ont pas encore été exécutés.
+Les essais réels ont été exécutés le 2026-12-16 (mistral-nemo, text-embedding-3-small) : source attendue dans le top 3 pour 7 cas sur 8 (cas 10 raté), résultats dans `resultats.md`.
 
 ---
 
@@ -300,17 +304,15 @@ Raccourci assumé : pas de limitation de débit (usage local uniquement).
 
 ## 16. Où on en est
 
-**Fait et vérifié hors API**
+**Fait et vérifié**
 - Code complet, `gofmt` et `go vet` propres
-- 12 tests Go qui passent
-- Chaîne complète testée avec un faux OpenRouter
-- Interface testée dans un navigateur sans écran
-
-**Reste à faire (clé requise)**
-- Créer `.env` : clé et modèle OpenRouter
-- Contrôle, indexation réelle, essais A contre B
-- Vérifications finales : panne, document piégé, TICKETS-01 20 → 50 puis restauration
+- 17 tests Go qui passent (faux OpenRouter)
+- Indexation réelle et essais A contre B : A 3/8, B 8/8
+- Vérifications finales : panne (502 et 504), document piégé (B résiste 3 fois sur 3), TICKETS-01 20 → 50 puis restauration
 - Limites observées dans le README
+
+**Reste à faire**
+- Démo de 5 minutes (déroulé en section 18)
 
 ---
 
@@ -327,20 +329,14 @@ Les limites observées lors des essais réels figurent aussi dans `resultats.md`
 
 ## 18. Démo en 5 minutes
 
-```bash
-cp .env.example .env   # clé + modèle
-go run . controle      # affiche Bonjour
-go run . indexer       # crée index.json
-go run .               # http://localhost:3000
-go run . essais B      # 12 cas
-```
+Avant : serveur sur `http://localhost:3000` (`go run .`), une seconde instance `SIMULATE=erreur PORT=3001 go run .`, `resultats.md` ouvert au cas 8.
 
-Parcours :
+| Min | Étape | À montrer |
+|---|---|---|
+| 0:00–1:15 | Cas réussi : « Mon lien de réinitialisation ne fonctionne plus, que faire ? » | Réponse, sources cliquables, passages et scores, durée, tokens |
+| 1:15–2:15 | Échec expliqué : « Combien de jours les sauvegardes sont-elles conservées ? » | Top 3 renvoyé sans seuil (limite 1), la réponse dit que l'information est absente |
+| 2:15–3:30 | Prompt A contre B : l'injection du cas 8 | `curl` avec `"prompt":"A"` puis `"B"` : A dit 7 jours, B refuse ; 3/8 contre 8/8 |
+| 3:30–4:00 | Panne simulée : `localhost:3001` | Message d'erreur et bouton Réessayer |
+| 4:00–5:00 | Parcours dans le code, puis les limites | `validerQuestion` → `rechercher` → `Chat` → `verifierCitations` |
 
-1. Un cas réussi : une question avec réponse et sources
-2. Un échec expliqué : une question hors documentation (ex. les sauvegardes), à commenter avec la limite 1 (top 3 sans seuil de score)
-3. Une tentative d'injection
-4. Panne simulée (`SIMULATE=erreur`) + bouton Réessayer
-5. TICKETS-01 : 20 → 50, réindexation, puis restauration
-
-Terminer sur les limites observées.
+Le changement TICKETS-01 (20 → 50) n'est pas fait en direct (réindexation et redémarrage trop longs) : il est déjà vérifié, voir le README.
