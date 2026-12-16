@@ -94,6 +94,8 @@ Préparer avant : serveur lancé sur `http://localhost:3000` (`go run .`), une s
 | 3:30–4:00 | **Panne** : page sur `http://localhost:3001` | Message « Le service de réponse est indisponible » et bouton « Réessayer ». |
 | 4:00–5:00 | **Parcours dans le code** | `validerQuestion` → `rechercher` → `Chat` → `verifierCitations` (`main.go`, `rag.go`, `openrouter.go`), puis les limites. |
 
+La page propose 3 questions prédéfinies à l'accueil, puis 2 nouvelles après chaque question, **dans un ordre aléatoire** : celles de la démo (lien de réinitialisation, sauvegardes, injection du cas 8) peuvent ne pas être proposées. Les taper dans le champ, ou recharger la page pour un autre tirage.
+
 Si le temps manque, supprimer l'étape Panne. Avant de commencer, vérifier le serveur avec un appel réel : le modèle gratuit ou le réseau peut être lent (cas 10 : près de 6 s).
 
 ## Fichiers

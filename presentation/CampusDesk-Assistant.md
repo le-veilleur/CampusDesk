@@ -339,4 +339,6 @@ Avant : serveur sur `http://localhost:3000` (`go run .`), une seconde instance `
 | 3:30–4:00 | Panne simulée : `localhost:3001` | Message d'erreur et bouton Réessayer |
 | 4:00–5:00 | Parcours dans le code, puis les limites | `validerQuestion` → `rechercher` → `Chat` → `verifierCitations` |
 
+Les questions prédéfinies de la page sortent dans un ordre aléatoire (3 à l'accueil, puis 2 après chaque question) : celles de la démo peuvent manquer, les taper dans le champ ou recharger la page.
+
 Le changement TICKETS-01 (20 → 50) n'est pas fait en direct (réindexation et redémarrage trop longs) : il est déjà vérifié, voir le README.
